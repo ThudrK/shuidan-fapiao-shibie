@@ -1,0 +1,783 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>回单与税票批量识别</title>
+    <style>
+        :root {
+            --bg: #f5f7fb;
+            --panel: #ffffff;
+            --line: #d9e0ea;
+            --text: #202733;
+            --muted: #647084;
+            --primary: #1769aa;
+            --primary-dark: #0f4d7c;
+            --danger: #ad2f2f;
+            --success: #246b4f;
+            --warning: #8a5a00;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            font-size: 15px;
+        }
+
+        .page {
+            width: min(1180px, calc(100vw - 32px));
+            margin: 28px auto;
+        }
+
+        header {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+
+        h1 {
+            margin: 0 0 6px;
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: 0;
+        }
+
+        .subtle {
+            color: var(--muted);
+            line-height: 1.5;
+        }
+
+        .status {
+            display: inline-flex;
+            align-items: center;
+            min-height: 34px;
+            padding: 7px 11px;
+            border: 1px solid var(--line);
+            background: var(--panel);
+            border-radius: 6px;
+            white-space: nowrap;
+        }
+
+        .status.ok {
+            color: var(--success);
+        }
+
+        .status.bad {
+            color: var(--danger);
+        }
+
+        .tool {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 18px;
+        }
+
+        .tool.drag-over {
+            border-color: var(--primary);
+            background: #f0f7fd;
+        }
+
+        .upload-row {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 12px;
+            align-items: center;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            min-height: 42px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            padding: 9px;
+            background: #fbfcfe;
+        }
+
+        button {
+            min-height: 42px;
+            border: 1px solid var(--primary);
+            border-radius: 6px;
+            padding: 0 18px;
+            background: var(--primary);
+            color: #ffffff;
+            cursor: pointer;
+            font-weight: 650;
+        }
+
+        button:hover {
+            background: var(--primary-dark);
+        }
+
+        button:disabled {
+            border-color: #9aa7b7;
+            background: #9aa7b7;
+            cursor: not-allowed;
+        }
+
+        .meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px 18px;
+            margin-top: 12px;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .selected-files {
+            margin-top: 14px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: #fbfcfe;
+        }
+
+        .selected-files-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            min-height: 42px;
+            padding: 9px 12px;
+            border-bottom: 1px solid var(--line);
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .file-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .file-item {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto auto;
+            align-items: center;
+            gap: 10px;
+            min-height: 42px;
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .file-item:last-child {
+            border-bottom: 0;
+        }
+
+        .file-name {
+            overflow-wrap: anywhere;
+        }
+
+        .file-size {
+            color: var(--muted);
+            white-space: nowrap;
+            font-size: 13px;
+        }
+
+        .file-remove,
+        .clear-files {
+            min-height: 30px;
+            padding: 0 10px;
+            border-color: var(--line);
+            background: #ffffff;
+            color: var(--danger);
+            font-size: 13px;
+        }
+
+        .file-remove:hover,
+        .clear-files:hover {
+            background: #fff4f4;
+        }
+
+        .alert {
+            margin: 16px 0 0;
+            padding: 11px 13px;
+            border-radius: 6px;
+            border: 1px solid var(--line);
+            background: #fafdff;
+            color: var(--text);
+        }
+
+        .alert.danger {
+            border-color: #e2b2b2;
+            background: #fff4f4;
+            color: var(--danger);
+        }
+
+        .alert.success {
+            border-color: #add6c5;
+            background: #f1fbf6;
+            color: var(--success);
+        }
+
+        .actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin: 18px 0 8px;
+        }
+
+        .secondary {
+            border-color: var(--line);
+            background: #ffffff;
+            color: var(--text);
+        }
+
+        .secondary:hover {
+            background: #eef3f8;
+        }
+
+        .table-wrap {
+            overflow: auto;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: var(--panel);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 960px;
+        }
+
+        th,
+        td {
+            border-bottom: 1px solid var(--line);
+            padding: 10px 12px;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            position: sticky;
+            top: 0;
+            background: #edf2f7;
+            color: #384559;
+            font-size: 13px;
+            font-weight: 700;
+            user-select: none;
+        }
+
+        th.draggable-column {
+            cursor: grab;
+        }
+
+        th.dragging {
+            opacity: 0.55;
+        }
+
+        .column-header {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            white-space: nowrap;
+        }
+
+        .copy-column {
+            width: 14px;
+            height: 14px;
+            margin: 0;
+            flex: 0 0 auto;
+        }
+
+        .copy-excluded {
+            color: #8b95a5;
+        }
+
+        tr:last-child td {
+            border-bottom: 0;
+        }
+
+        td {
+            line-height: 1.45;
+        }
+
+        .num {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .message {
+            color: var(--muted);
+            min-width: 180px;
+        }
+
+        .failed td {
+            background: #fff8f2;
+        }
+
+        .failed .message {
+            color: var(--warning);
+        }
+
+        @media (max-width: 760px) {
+            .page {
+                width: calc(100vw - 20px);
+                margin: 14px auto;
+            }
+
+            header,
+            .upload-row {
+                display: block;
+            }
+
+            .status {
+                margin-top: 12px;
+            }
+
+            button {
+                width: 100%;
+                margin-top: 10px;
+            }
+
+            .file-remove,
+            .clear-files {
+                width: auto;
+                margin-top: 0;
+            }
+
+            .actions {
+                display: block;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="page">
+        <header>
+            <div>
+                <h1>回单与税票批量识别</h1>
+                <div class="subtle">上传图片或 PDF，按识别出的票据返回结果。</div>
+            </div>
+            <div class="status {% if ocr_enabled %}ok{% else %}bad{% endif %}">
+                OCR：{% if ocr_enabled %}可用{% else %}未配置或不可用{% endif %}
+            </div>
+        </header>
+
+        <section class="tool" id="drop-zone">
+            <form id="upload-form" enctype="multipart/form-data">
+                <div class="upload-row">
+                    <input type="file" id="file-input" name="files" accept=".pdf,.png,.jpg,.jpeg,.bmp" multiple>
+                    <button id="submit-button" type="submit" {% if not ocr_enabled %}disabled{% endif %}>上传识别</button>
+                </div>
+                <div class="meta">
+                    <span>支持：{{ allowed_extensions }}</span>
+                    <span>单文件上限：{{ max_file_mb }}MB</span>
+                    <span>PDF 最多识别前 {{ max_pdf_pages }} 页</span>
+                    <span>可拖动多个文件到此区域，后续拖动会追加到列表</span>
+                </div>
+                <div class="selected-files" id="selected-files" hidden>
+                    <div class="selected-files-header">
+                        <span>已选择 <strong id="selected-file-count">0</strong> 个文件</span>
+                        <button class="clear-files" id="clear-files-button" type="button">清空</button>
+                    </div>
+                    <ul class="file-list" id="file-list"></ul>
+                </div>
+            </form>
+            <div id="alert" class="alert" hidden></div>
+        </section>
+
+        <div class="actions">
+            <button id="copy-button" class="secondary" type="button" disabled>复制结果</button>
+        </div>
+
+        <section class="table-wrap">
+            <table>
+                <thead>
+                    <tr id="results-head-row"></tr>
+                </thead>
+                <tbody id="results-body">
+                    <tr>
+                        <td colspan="9" class="message">暂无识别结果。</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+    </main>
+
+        <script>
+        window.UPLOAD_URL = {{ upload_url | tojson }};
+        const COLUMN_ORDER_KEY = 'ocrResult_columnOrder';
+        const COLUMN_SELECTED_KEY = 'ocrResult_columnSelected';
+        const DEFAULT_COLUMNS = [
+            { key: 'filename', label: '文件名' },
+            { key: 'page', label: '页' },
+            { key: 'document_type', label: '类型' },
+            { key: 'transfer_date', label: '转账日期' },
+            { key: 'amount', label: '金额', className: 'num' },
+            { key: 'payer_company', label: '付方公司名称' },
+            { key: 'payee_company', label: '收款公司名称' },
+            { key: 'invoice_date', label: '开票日期' },
+            { key: 'message', label: '状态' },
+        ];
+
+        let latestRows = [];
+        let selectedFiles = [];
+        let columns = loadColumns();
+        let draggedColumnKey = '';
+
+        const form = document.getElementById('upload-form');
+        const fileInput = document.getElementById('file-input');
+        const dropZone = document.getElementById('drop-zone');
+        const selectedFilesPanel = document.getElementById('selected-files');
+        const selectedFileCount = document.getElementById('selected-file-count');
+        const fileList = document.getElementById('file-list');
+        const clearFilesButton = document.getElementById('clear-files-button');
+        const submitButton = document.getElementById('submit-button');
+        const copyButton = document.getElementById('copy-button');
+        const alertBox = document.getElementById('alert');
+        const theadRow = document.getElementById('results-head-row');
+        const tbody = document.getElementById('results-body');
+
+        function showAlert(message, category = '') {
+            alertBox.hidden = false;
+            alertBox.className = `alert ${category}`.trim();
+            alertBox.textContent = message;
+        }
+
+        function hideAlert() {
+            alertBox.hidden = true;
+            alertBox.textContent = '';
+        }
+
+        function cell(text, className = '') {
+            const td = document.createElement('td');
+            td.textContent = text || '';
+            if (className) td.className = className;
+            return td;
+        }
+
+        function loadColumns() {
+            const byKey = new Map(DEFAULT_COLUMNS.map((column) => [column.key, column]));
+            let savedOrder = [];
+            let savedSelected = {};
+
+            try {
+                savedOrder = JSON.parse(localStorage.getItem(COLUMN_ORDER_KEY) || '[]');
+            } catch (error) {
+                savedOrder = [];
+            }
+
+            try {
+                savedSelected = JSON.parse(localStorage.getItem(COLUMN_SELECTED_KEY) || '{}');
+            } catch (error) {
+                savedSelected = {};
+            }
+
+            const orderedKeys = [];
+            savedOrder.forEach((key) => {
+                if (byKey.has(key) && !orderedKeys.includes(key)) orderedKeys.push(key);
+            });
+            DEFAULT_COLUMNS.forEach((column) => {
+                if (!orderedKeys.includes(column.key)) orderedKeys.push(column.key);
+            });
+
+            return orderedKeys.map((key) => ({
+                ...byKey.get(key),
+                copy: savedSelected[key] !== false,
+            }));
+        }
+
+        function saveColumns() {
+            const selected = {};
+            columns.forEach((column) => {
+                selected[column.key] = column.copy;
+            });
+            localStorage.setItem(COLUMN_ORDER_KEY, JSON.stringify(columns.map((column) => column.key)));
+            localStorage.setItem(COLUMN_SELECTED_KEY, JSON.stringify(selected));
+        }
+
+        function renderHeader() {
+            theadRow.replaceChildren();
+            columns.forEach((column) => {
+                const th = document.createElement('th');
+                th.className = ['draggable-column', column.className || '', column.copy ? '' : 'copy-excluded'].filter(Boolean).join(' ');
+                th.draggable = true;
+                th.dataset.key = column.key;
+                th.title = '拖动调整列位置';
+
+                const wrapper = document.createElement('div');
+                wrapper.className = 'column-header';
+
+                const checkbox = document.createElement('input');
+                checkbox.className = 'copy-column';
+                checkbox.type = 'checkbox';
+                checkbox.checked = column.copy;
+                checkbox.dataset.key = column.key;
+                checkbox.title = '复制此列';
+                checkbox.setAttribute('aria-label', `复制${column.label}`);
+
+                const label = document.createElement('span');
+                label.textContent = column.label;
+
+                wrapper.append(checkbox, label);
+                th.appendChild(wrapper);
+                theadRow.appendChild(th);
+            });
+        }
+
+        function moveColumn(sourceKey, targetKey) {
+            if (!sourceKey || !targetKey || sourceKey === targetKey) return;
+            const sourceIndex = columns.findIndex((column) => column.key === sourceKey);
+            const targetIndex = columns.findIndex((column) => column.key === targetKey);
+            if (sourceIndex === -1 || targetIndex === -1) return;
+
+            const [movedColumn] = columns.splice(sourceIndex, 1);
+            columns.splice(targetIndex, 0, movedColumn);
+            saveColumns();
+            renderHeader();
+            renderRows(latestRows);
+        }
+
+        function fileKey(file) {
+            return `${file.name}|${file.size}|${file.lastModified}`;
+        }
+
+        function formatFileSize(size) {
+            if (size >= 1024 * 1024) return `${(size / 1024 / 1024).toFixed(2)} MB`;
+            if (size >= 1024) return `${(size / 1024).toFixed(1)} KB`;
+            return `${size} B`;
+        }
+
+        function addFiles(fileListLike) {
+            const existing = new Set(selectedFiles.map(fileKey));
+            Array.from(fileListLike || []).forEach((file) => {
+                const key = fileKey(file);
+                if (!existing.has(key)) {
+                    selectedFiles.push(file);
+                    existing.add(key);
+                }
+            });
+            fileInput.value = '';
+            renderSelectedFiles();
+        }
+
+        function removeSelectedFile(index) {
+            selectedFiles.splice(index, 1);
+            renderSelectedFiles();
+        }
+
+        function clearSelectedFiles() {
+            selectedFiles = [];
+            fileInput.value = '';
+            renderSelectedFiles();
+        }
+
+        function renderSelectedFiles() {
+            fileList.replaceChildren();
+            selectedFileCount.textContent = String(selectedFiles.length);
+            selectedFilesPanel.hidden = selectedFiles.length === 0;
+
+            selectedFiles.forEach((file, index) => {
+                const item = document.createElement('li');
+                item.className = 'file-item';
+
+                const name = document.createElement('span');
+                name.className = 'file-name';
+                name.textContent = file.name;
+
+                const size = document.createElement('span');
+                size.className = 'file-size';
+                size.textContent = formatFileSize(file.size);
+
+                const removeButton = document.createElement('button');
+                removeButton.className = 'file-remove';
+                removeButton.type = 'button';
+                removeButton.dataset.index = String(index);
+                removeButton.textContent = '删除';
+
+                item.append(name, size, removeButton);
+                fileList.appendChild(item);
+            });
+        }
+
+        function renderRows(rows) {
+            tbody.replaceChildren();
+            if (!rows.length) {
+                const tr = document.createElement('tr');
+                const td = cell('暂无识别结果。', 'message');
+                td.colSpan = columns.length;
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+                copyButton.disabled = true;
+                return;
+            }
+
+            rows.forEach((row) => {
+                const tr = document.createElement('tr');
+                if (row.status === 'failed') tr.className = 'failed';
+                columns.forEach((column) => {
+                    const className = [column.className || '', column.copy ? '' : 'copy-excluded'].filter(Boolean).join(' ');
+                    tr.appendChild(cell(row[column.key], className));
+                });
+                tbody.appendChild(tr);
+            });
+            copyButton.disabled = false;
+        }
+
+        function toCopyCell(value) {
+            return String(value ?? '').replaceAll('\t', ' ').replaceAll('\r', ' ').replaceAll('\n', ' ');
+        }
+
+        function buildCopyText() {
+            const copiedColumns = columns.filter((column) => column.copy);
+            if (!copiedColumns.length) return '';
+
+            const lines = [copiedColumns.map((column) => column.label).join('\t')];
+            latestRows.forEach((row) => {
+                lines.push(copiedColumns.map((column) => toCopyCell(row[column.key])).join('\t'));
+            });
+            return lines.join('\n');
+        }
+
+        async function copyResults() {
+            const text = buildCopyText();
+            if (!latestRows.length) return;
+            if (!text) {
+                showAlert('请至少勾选一列后再复制。', 'danger');
+                return;
+            }
+
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(text);
+                } else {
+                    const textarea = document.createElement('textarea');
+                    textarea.value = text;
+                    textarea.style.position = 'fixed';
+                    textarea.style.left = '-9999px';
+                    document.body.appendChild(textarea);
+                    textarea.focus();
+                    textarea.select();
+                    document.execCommand('copy');
+                    textarea.remove();
+                }
+                showAlert('识别结果已复制，可直接粘贴到表格或聊天窗口。', 'success');
+            } catch (error) {
+                showAlert('复制失败，请直接选中表格内容复制。', 'danger');
+            }
+        }
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            hideAlert();
+            if (!selectedFiles.length) {
+                showAlert('请选择至少一个文件。', 'danger');
+                return;
+            }
+
+            const formData = new FormData();
+            selectedFiles.forEach((file) => formData.append('files', file));
+
+            submitButton.disabled = true;
+            submitButton.textContent = '识别中...';
+            try {
+                const response = await fetch(window.UPLOAD_URL, {
+                    method: 'POST',
+                    body: formData,
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                });
+                const data = await response.json();
+                if (!response.ok || data.error) {
+                    throw new Error(data.message || '上传识别失败。');
+                }
+                latestRows = data.rows || [];
+                renderRows(latestRows);
+                showAlert(data.message || '识别完成。', 'success');
+            } catch (error) {
+                showAlert(error.message || '上传识别失败。', 'danger');
+            } finally {
+                submitButton.disabled = false;
+                submitButton.textContent = '上传识别';
+            }
+        });
+
+        fileInput.addEventListener('change', () => {
+            addFiles(fileInput.files);
+        });
+
+        fileList.addEventListener('click', (event) => {
+            const removeButton = event.target.closest('.file-remove');
+            if (!removeButton) return;
+            removeSelectedFile(Number(removeButton.dataset.index));
+        });
+
+        clearFilesButton.addEventListener('click', clearSelectedFiles);
+
+        theadRow.addEventListener('change', (event) => {
+            if (!event.target.matches('.copy-column')) return;
+            const column = columns.find((item) => item.key === event.target.dataset.key);
+            if (!column) return;
+            column.copy = event.target.checked;
+            saveColumns();
+            renderHeader();
+            renderRows(latestRows);
+        });
+
+        theadRow.addEventListener('dragstart', (event) => {
+            if (event.target.matches('.copy-column')) {
+                event.preventDefault();
+                return;
+            }
+
+            const th = event.target.closest('th[data-key]');
+            if (!th) return;
+            draggedColumnKey = th.dataset.key;
+            th.classList.add('dragging');
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', draggedColumnKey);
+        });
+
+        theadRow.addEventListener('dragover', (event) => {
+            if (!event.target.closest('th[data-key]')) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+        });
+
+        theadRow.addEventListener('drop', (event) => {
+            const th = event.target.closest('th[data-key]');
+            if (!th) return;
+            event.preventDefault();
+            moveColumn(draggedColumnKey || event.dataTransfer.getData('text/plain'), th.dataset.key);
+            draggedColumnKey = '';
+        });
+
+        theadRow.addEventListener('dragend', () => {
+            draggedColumnKey = '';
+            theadRow.querySelectorAll('.dragging').forEach((element) => element.classList.remove('dragging'));
+        });
+
+        ['dragenter', 'dragover'].forEach((eventName) => {
+            dropZone.addEventListener(eventName, (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                dropZone.classList.add('drag-over');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach((eventName) => {
+            dropZone.addEventListener(eventName, (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                if (eventName === 'drop') {
+                    addFiles(event.dataTransfer.files);
+                }
+                if (eventName === 'drop' || !dropZone.contains(event.relatedTarget)) {
+                    dropZone.classList.remove('drag-over');
+                }
+            });
+        });
+
+        copyButton.addEventListener('click', copyResults);
+        renderHeader();
+        renderRows(latestRows);
+    </script>
+</body>
+</html>
