@@ -8,7 +8,7 @@ CONFIG_PATH = os.path.join(BASE_DIR, "config.json")
 DEFAULT_CONFIG = {
     "APP_SECRET_KEY": "",
     "APP_HOST": "0.0.0.0",
-    "APP_PORT": 5011,
+    "APP_PORT": 5004,
     "DAILY_LIMIT": 20,
     "MAX_FILE_MB": 5,
     "MAX_TOTAL_UPLOAD_MB": 30,

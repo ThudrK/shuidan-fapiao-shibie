@@ -35,7 +35,7 @@ SecretId,SecretKey
 应用配置在 `config.json` 中：
 
 - `APP_SECRET_KEY`：生产环境建议设置为固定随机值，不要留空。
-- `APP_PORT`：默认 `5011`。
+- `APP_PORT`：默认 `5004`。
 - `MAX_FILE_MB`：单个文件大小上限。
 - `MAX_TOTAL_UPLOAD_MB`：单次请求总大小上限。
 - `MAX_PDF_PAGES`：每个 PDF 最多返回页数，腾讯云接口最多支持 30 页。
@@ -53,15 +53,19 @@ python app.py
 默认访问：
 
 ```text
-http://127.0.0.1:5011
+http://127.0.0.1:5004
 ```
 
-生产环境建议使用 WSGI 服务运行，不要直接使用 Flask 开发服务器：
+当前项目和你现有 Flask 项目保持一致，`python app.py` 会使用 gevent `pywsgi.WSGIServer` 启动。Supervisor 示例：
 
-```bash
-gunicorn -w 1 -b 0.0.0.0:5011 wsgi:app
+```ini
+[program:shuidan_fapiao_shibie]
+command=/mnt/flask/venv/bin/python app.py
+directory=/mnt/flask/shuidan-fapiao-shibie
+autostart=true
+autorestart=true
+stderr_logfile=/var/log/shuidan_fapiao_shibie.err.log
+stdout_logfile=/var/log/shuidan_fapiao_shibie.out.log
 ```
-
-如果要提高 `gunicorn` worker 数，需要同步调整腾讯云 OCR 限速策略；当前每账号 4 QPS 的限速是单进程内限速，多 worker 会各自计数。
 
 服务器部署时需要把 `api.csv` 放到项目根目录。该文件包含腾讯云密钥，已被 `.gitignore` 忽略，不应提交到代码仓库。

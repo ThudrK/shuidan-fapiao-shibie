@@ -5,6 +5,7 @@ import time
 from threading import Event, Lock, Thread
 
 from flask import Flask, jsonify, render_template, request
+from gevent import pywsgi
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -251,4 +252,5 @@ if __name__ == "__main__":
     host = APP_SETTINGS["APP_HOST"]
     port = APP_SETTINGS["APP_PORT"]
     print(f"Flask应用已启动，请访问 http://127.0.0.1:{port}")
-    app.run(host=host, port=port)
+    server = pywsgi.WSGIServer((host, port), app)
+    server.serve_forever()
